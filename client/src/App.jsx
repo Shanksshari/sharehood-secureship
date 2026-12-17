@@ -21,6 +21,11 @@ export default function App() {
   }
   useEffect(() => { load(); }, [category, q]);
 
+  async function giveBack(id) {
+    await fetch(`/api/items/${id}/return`, { method: 'POST' });
+    load();
+  }
+
   async function borrow(id) {
     await fetch(`/api/items/${id}/borrow`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ borrower: 'Aarav Sharma' }) });
     load();
@@ -59,9 +64,9 @@ export default function App() {
             <span className="tag">{i.category}</span>
             <h3>{i.title}</h3>
             <p>{i.owner}, {i.block} - {i.type}</p>
-            <button disabled={i.status !== 'Available'} onClick={() => borrow(i.id)}>
-              {i.status === 'Available' ? 'Request to borrow' : 'Currently borrowed'}
-            </button>
+            {i.status === 'Available'
+              ? <button onClick={() => borrow(i.id)}>Request to borrow</button>
+              : <button onClick={() => giveBack(i.id)}>Mark as returned</button>}
           </article>
         ))}
       </section>

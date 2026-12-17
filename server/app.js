@@ -85,6 +85,13 @@ function createApp(dbFile = process.env.DB_FILE || ':memory:') {
     res.json({ ...item, status: 'Borrowed' });
   });
 
+  app.post('/api/items/:id/return', (req, res) => {
+    const item = db.prepare('SELECT * FROM items WHERE id = ?').get(req.params.id);
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+    db.prepare("UPDATE items SET status='Available' WHERE id = ?").run(item.id);
+    res.json({ ...item, status: 'Available' });
+  });
+
   const pub = path.join(__dirname, 'public');
   app.use(express.static(pub));
   app.get('*', (req, res) => res.sendFile(path.join(pub, 'index.html'), (err) => err && res.status(404).end()));
