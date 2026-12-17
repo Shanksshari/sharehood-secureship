@@ -1,0 +1,62 @@
+name: ShareHood SecureShip CI/CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Checkout
+        uses: actions/checkout@v4
+
+      - name: 2. Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 3. Unit tests
+        run: cd server && npm ci && npm test
+
+      - name: 4. Semgrep code scan (fails on findings)
+        run: |
+          python3 -m pip install semgrep
+          semgrep scan --config p/javascript --error server client/src
+
+      - name: 5. Build Docker image
+        run: docker build -t sharehood:ci .
+
+      - name: 6. Trivy image scan (fails on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: sharehood:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
+          output: trivy-report.txt
+
+      - name: Save Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-report.txt
+
+      - name: 7. Deploy container and health check
+        run: |
+          docker run -d --name sharehood -p 5000:5000 sharehood:ci
+          curl --retry 15 --retry-delay 2 --retry-connrefused -f http://localhost:5000/api/health
+
+      - name: 8. Publish image (main branch only)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA::7}
+          docker tag sharehood:ci "$IMAGE"
+          docker push "$IMAGE"
