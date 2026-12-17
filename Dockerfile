@@ -18,9 +18,7 @@ ENV NODE_ENV=production PORT=5000 DB_FILE=/app/data/sharehood.db
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY server/ ./
-COPY --from=client /client/dist ./public
-RUN apk upgrade --no-cache \
-    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx /opt/yarn-* /usr/local/bin/yarn /usr/local/bin/yarnpkg  
+COPY --from=client /client/dist ./public 
 RUN mkdir -p data && chown -R node:node data
 USER node
 EXPOSE 5000
