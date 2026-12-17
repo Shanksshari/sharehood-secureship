@@ -48,10 +48,16 @@ jobs:
           name: trivy-report
           path: trivy-report.txt
 
+     
       - name: 7. Deploy container and health check
         run: |
           docker run -d --name sharehood -p 5000:5000 sharehood:ci
-          curl --retry 15 --retry-delay 2 --retry-connrefused -f http://localhost:5000/api/health
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:5000/api/health; then echo; echo "Health check passed"; exit 0; fi
+            echo "Waiting for app... ($i/30)"; sleep 2
+          done
+          docker logs sharehood
+          exit 1
 
       - name: 8. Publish image (main branch only)
         if: github.ref == 'refs/heads/main'
